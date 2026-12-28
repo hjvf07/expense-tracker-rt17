@@ -1,0 +1,43 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans:
+    'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial,
+    sans-serif;
+}
+
+:root {
+  --viz-income: #1baf7a;
+  --viz-expense: #e34948;
+  --viz-balance: #2a78d6;
+  --viz-grid: #e1e0d9;
+  --viz-muted: #898781;
+}
+
+.dark {
+  --viz-income: #199e70;
+  --viz-expense: #e66767;
+  --viz-balance: #3987e5;
+  --viz-grid: #2c2c2a;
+  --viz-muted: #898781;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  @apply bg-slate-50 text-slate-900 antialiased dark:bg-slate-950 dark:text-slate-100;
+}
+
+* {
+  scrollbar-color: var(--color-slate-300) transparent;
+}
+
+.dark * {
+  scrollbar-color: var(--color-slate-700) transparent;
+}

@@ -1,0 +1,21 @@
+import { Route, Routes } from 'react-router-dom'
+import { AppLayout } from './components/layout/AppLayout'
+import { Dashboard } from './pages/Dashboard'
+import { Transactions } from './pages/Transactions'
+import { Categories } from './pages/Categories'
+import { NotFound } from './pages/NotFound'
+
+function App() {
+  return (
+    <Routes>
+      <Route element={<AppLayout />}>
+        <Route index element={<Dashboard />} />
+        <Route path="transactions" element={<Transactions />} />
+        <Route path="categories" element={<Categories />} />
+        <Route path="*" element={<NotFound />} />
+      </Route>
+    </Routes>
+  )
+}
+
+export default App
