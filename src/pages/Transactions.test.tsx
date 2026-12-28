@@ -1,8 +1,26 @@
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Transactions } from './Transactions'
 import { renderWithProviders, buildTransaction } from '../test/test-utils'
+
+function mockDownload() {
+  const createObjectURL = vi.fn<(blob: Blob) => string>(() => 'blob:mock-url')
+  const revokeObjectURL = vi.fn()
+  window.URL.createObjectURL = createObjectURL
+  window.URL.revokeObjectURL = revokeObjectURL
+  const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+  return { createObjectURL, revokeObjectURL, clickSpy }
+}
+
+async function readBlobText(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(String(reader.result))
+    reader.onerror = () => reject(reader.error)
+    reader.readAsText(blob)
+  })
+}
 
 describe('Transactions page', () => {
   it('renders seeded transactions', () => {
@@ -64,5 +82,68 @@ describe('Transactions page', () => {
 
     expect(screen.queryByText('Weekly groceries')).not.toBeInTheDocument()
     expect(screen.getByText(/no transactions yet/i)).toBeInTheDocument()
+  })
+
+  describe('CSV export', () => {
+    afterEach(() => {
+      vi.restoreAllMocks()
+    })
+
+    it('exports all transactions regardless of active filters', async () => {
+      const user = userEvent.setup()
+      const { createObjectURL, clickSpy } = mockDownload()
+      renderWithProviders(<Transactions />, {
+        initialTransactions: [
+          buildTransaction({ id: '1', description: 'Weekly groceries' }),
+          buildTransaction({ id: '2', description: 'Movie night', categoryId: 'entertainment' }),
+        ],
+      })
+
+      await user.type(screen.getByLabelText(/search transactions/i), 'movie')
+      await user.click(screen.getByRole('button', { name: /export csv/i }))
+      await user.click(screen.getByRole('menuitem', { name: /export all transactions/i }))
+
+      expect(createObjectURL).toHaveBeenCalledTimes(1)
+      expect(clickSpy).toHaveBeenCalledTimes(1)
+
+      const blob = createObjectURL.mock.calls[0][0] as Blob
+      const text = await readBlobText(blob)
+      expect(text).toContain('Weekly groceries')
+      expect(text).toContain('Movie night')
+    })
+
+    it('exports only the currently filtered transactions', async () => {
+      const user = userEvent.setup()
+      const { createObjectURL, clickSpy } = mockDownload()
+      renderWithProviders(<Transactions />, {
+        initialTransactions: [
+          buildTransaction({ id: '1', description: 'Weekly groceries' }),
+          buildTransaction({ id: '2', description: 'Movie night', categoryId: 'entertainment' }),
+        ],
+      })
+
+      await user.type(screen.getByLabelText(/search transactions/i), 'movie')
+      await user.click(screen.getByRole('button', { name: /export csv/i }))
+      await user.click(screen.getByRole('menuitem', { name: /export filtered results/i }))
+
+      expect(createObjectURL).toHaveBeenCalledTimes(1)
+      expect(clickSpy).toHaveBeenCalledTimes(1)
+
+      const blob = createObjectURL.mock.calls[0][0] as Blob
+      const text = await readBlobText(blob)
+      expect(text).toContain('Movie night')
+      expect(text).not.toContain('Weekly groceries')
+    })
+
+    it('disables export options when there is nothing to export', async () => {
+      const user = userEvent.setup()
+      mockDownload()
+      renderWithProviders(<Transactions />, { initialTransactions: [] })
+
+      await user.click(screen.getByRole('button', { name: /export csv/i }))
+
+      expect(screen.getByRole('menuitem', { name: /export all transactions/i })).toBeDisabled()
+      expect(screen.getByRole('menuitem', { name: /export filtered results/i })).toBeDisabled()
+    })
   })
 })

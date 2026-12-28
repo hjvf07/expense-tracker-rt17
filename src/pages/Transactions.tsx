@@ -3,12 +3,14 @@ import { useTransactions } from '../hooks/useTransactions'
 import { TransactionFilters, type SortValue, type TypeFilter } from '../components/transactions/TransactionFilters'
 import { TransactionList } from '../components/transactions/TransactionList'
 import { TransactionForm } from '../components/transactions/TransactionForm'
+import { ExportMenu } from '../components/transactions/ExportMenu'
 import { ConfirmDialog } from '../components/ui/ConfirmDialog'
 import { EmptyState } from '../components/ui/EmptyState'
 import { Button } from '../components/ui/Button'
 import { Card } from '../components/ui/Card'
 import { ListIcon, PlusIcon } from '../components/ui/icons'
 import { getCategoryById } from '../data/categories'
+import { buildCsvFilename, downloadCsv, transactionsToCsv } from '../lib/csv'
 import type { SortDirection, SortField, Transaction, TransactionInput } from '../types'
 
 export function Transactions() {
@@ -71,6 +73,14 @@ export function Transactions() {
     setDeleteTarget(null)
   }
 
+  function handleExportAll() {
+    downloadCsv(buildCsvFilename('all'), transactionsToCsv(transactions))
+  }
+
+  function handleExportFiltered() {
+    downloadCsv(buildCsvFilename('filtered'), transactionsToCsv(filteredTransactions))
+  }
+
   const hasAnyTransactions = transactions.length > 0
 
   return (
@@ -86,10 +96,18 @@ export function Transactions() {
           sortValue={sortValue}
           onSortChange={setSortValue}
         />
-        <Button type="button" onClick={openAddForm} className="shrink-0">
-          <PlusIcon className="h-4 w-4" />
-          Add transaction
-        </Button>
+        <div className="flex shrink-0 gap-3">
+          <ExportMenu
+            totalCount={transactions.length}
+            filteredCount={filteredTransactions.length}
+            onExportAll={handleExportAll}
+            onExportFiltered={handleExportFiltered}
+          />
+          <Button type="button" onClick={openAddForm} className="shrink-0">
+            <PlusIcon className="h-4 w-4" />
+            Add transaction
+          </Button>
+        </div>
       </div>
 
       <Card>
