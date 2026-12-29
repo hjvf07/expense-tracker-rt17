@@ -20,6 +20,15 @@ export interface Transaction {
 
 export type TransactionInput = Omit<Transaction, 'id' | 'createdAt'>
 
+export interface Budget {
+  id: string
+  categoryId: string
+  month: string
+  limit: number
+}
+
+export type BudgetInput = Omit<Budget, 'id'>
+
 export type SortField = 'date' | 'amount' | 'description'
 export type SortDirection = 'asc' | 'desc'
 

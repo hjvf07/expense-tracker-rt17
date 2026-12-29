@@ -12,6 +12,7 @@
   --viz-income: #1baf7a;
   --viz-expense: #e34948;
   --viz-balance: #2a78d6;
+  --viz-warning: #d97706;
   --viz-grid: #e1e0d9;
   --viz-muted: #898781;
 }
@@ -20,6 +21,7 @@
   --viz-income: #199e70;
   --viz-expense: #e66767;
   --viz-balance: #3987e5;
+  --viz-warning: #eab308;
   --viz-grid: #2c2c2a;
   --viz-muted: #898781;
 }

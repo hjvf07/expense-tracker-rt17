@@ -5,14 +5,17 @@ import './index.css'
 import App from './App.tsx'
 import { ThemeProvider } from './context/ThemeProvider.tsx'
 import { TransactionsProvider } from './context/TransactionsProvider.tsx'
+import { BudgetsProvider } from './context/BudgetsProvider.tsx'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <ThemeProvider>
       <TransactionsProvider>
-        <BrowserRouter>
-          <App />
-        </BrowserRouter>
+        <BudgetsProvider>
+          <BrowserRouter>
+            <App />
+          </BrowserRouter>
+        </BudgetsProvider>
       </TransactionsProvider>
     </ThemeProvider>
   </StrictMode>,

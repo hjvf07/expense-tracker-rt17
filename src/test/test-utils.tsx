@@ -3,21 +3,25 @@ import { MemoryRouter } from 'react-router-dom'
 import type { ReactElement } from 'react'
 import { ThemeProvider } from '../context/ThemeProvider'
 import { TransactionsProvider } from '../context/TransactionsProvider'
-import type { Transaction } from '../types'
+import { BudgetsProvider } from '../context/BudgetsProvider'
+import type { Budget, Transaction } from '../types'
 
 interface RenderOptions {
   initialTransactions?: Transaction[]
+  initialBudgets?: Budget[]
   route?: string
 }
 
 export function renderWithProviders(
   ui: ReactElement,
-  { initialTransactions = [], route = '/' }: RenderOptions = {},
+  { initialTransactions = [], initialBudgets = [], route = '/' }: RenderOptions = {},
 ) {
   return render(
     <ThemeProvider>
       <TransactionsProvider initialTransactions={initialTransactions}>
-        <MemoryRouter initialEntries={[route]}>{ui}</MemoryRouter>
+        <BudgetsProvider initialBudgets={initialBudgets}>
+          <MemoryRouter initialEntries={[route]}>{ui}</MemoryRouter>
+        </BudgetsProvider>
       </TransactionsProvider>
     </ThemeProvider>,
   )
@@ -32,6 +36,16 @@ export function buildTransaction(overrides: Partial<Transaction> = {}): Transact
     description: 'Groceries',
     date: '2026-06-15',
     createdAt: '2026-06-15T00:00:00.000Z',
+    ...overrides,
+  }
+}
+
+export function buildBudget(overrides: Partial<Budget> = {}): Budget {
+  return {
+    id: overrides.id ?? `budget-${Math.random().toString(36).slice(2)}`,
+    categoryId: 'food',
+    month: '2026-06',
+    limit: 400,
     ...overrides,
   }
 }

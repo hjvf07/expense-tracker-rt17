@@ -1,12 +1,15 @@
 import { useMemo } from 'react'
 import { useTransactions } from '../hooks/useTransactions'
+import { useBudgets } from '../hooks/useBudgets'
 import { StatCard } from '../components/dashboard/StatCard'
 import { MonthlyChart } from '../components/dashboard/MonthlyChart'
 import { CategoryBreakdown } from '../components/dashboard/CategoryBreakdown'
+import { BudgetOverview } from '../components/dashboard/BudgetOverview'
 import { RecentTransactions } from '../components/dashboard/RecentTransactions'
 import { WalletIcon, ArrowUpIcon, ArrowDownIcon } from '../components/ui/icons'
 import { formatCurrency } from '../lib/format'
 import { monthKey } from '../lib/date'
+import { getBudgetProgress } from '../lib/budgets'
 import {
   getTotals,
   getMonthlySummaries,
@@ -21,18 +24,23 @@ function percentChange(current: number, previous: number): number {
 
 export function Dashboard() {
   const { transactions } = useTransactions()
+  const { budgets } = useBudgets()
 
   const totals = useMemo(() => getTotals(transactions), [transactions])
   const monthlySummaries = useMemo(() => getMonthlySummaries(transactions, 6), [transactions])
+  const currentMonthKey = monthKey(new Date())
   const currentMonthExpenses = useMemo(() => {
-    const currentKey = monthKey(new Date())
     return transactions.filter(
-      (transaction) => transaction.type === 'expense' && transaction.date.slice(0, 7) === currentKey,
+      (transaction) => transaction.type === 'expense' && transaction.date.slice(0, 7) === currentMonthKey,
     )
-  }, [transactions])
+  }, [transactions, currentMonthKey])
   const categoryBreakdown = useMemo(
     () => getCategoryBreakdown(currentMonthExpenses, 'expense'),
     [currentMonthExpenses],
+  )
+  const budgetProgress = useMemo(
+    () => getBudgetProgress(budgets, transactions, currentMonthKey),
+    [budgets, transactions, currentMonthKey],
   )
   const recentTransactions = useMemo(() => getRecentTransactions(transactions, 6), [transactions])
 
@@ -85,7 +93,14 @@ export function Dashboard() {
         </div>
       </div>
 
-      <RecentTransactions transactions={recentTransactions} />
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-5">
+        <div className="lg:col-span-3">
+          <RecentTransactions transactions={recentTransactions} />
+        </div>
+        <div className="lg:col-span-2">
+          <BudgetOverview progress={budgetProgress} />
+        </div>
+      </div>
     </div>
   )
 }

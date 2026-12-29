@@ -322,3 +322,22 @@ export function WalletIcon(props: IconProps) {
     props,
   )
 }
+
+export function TargetIcon(props: IconProps) {
+  return base(
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <circle cx="12" cy="12" r="4.5" />
+      <circle cx="12" cy="12" r="0.8" fill="currentColor" stroke="none" />
+    </>,
+    props,
+  )
+}
+
+export function ChevronLeftIcon(props: IconProps) {
+  return base(<path d="M15 6l-6 6 6 6" />, props)
+}
+
+export function ChevronRightIcon(props: IconProps) {
+  return base(<path d="M9 6l6 6-6 6" />, props)
+}

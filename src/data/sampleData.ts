@@ -1,6 +1,6 @@
-import { addMonths, startOfMonth, toISODate } from '../lib/date'
+import { addMonths, monthKey, startOfMonth, toISODate } from '../lib/date'
 import { createId } from '../lib/id'
-import type { Transaction, TransactionType } from '../types'
+import type { Budget, Transaction, TransactionType } from '../types'
 
 interface TransactionTemplate {
   day: number
@@ -95,4 +95,24 @@ export function generateSampleTransactions(now: Date = new Date()): Transaction[
   }
 
   return transactions.sort((a, b) => b.date.localeCompare(a.date))
+}
+
+const SAMPLE_BUDGET_LIMITS: Record<string, number> = {
+  housing: 1500,
+  food: 500,
+  transportation: 250,
+  entertainment: 100,
+  bills: 200,
+  shopping: 150,
+}
+
+export function generateSampleBudgets(now: Date = new Date()): Budget[] {
+  const month = monthKey(now)
+
+  return Object.entries(SAMPLE_BUDGET_LIMITS).map(([categoryId, limit]) => ({
+    id: createId(),
+    categoryId,
+    month,
+    limit,
+  }))
 }
