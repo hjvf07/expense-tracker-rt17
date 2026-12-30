@@ -24,7 +24,7 @@ const SORT_OPTIONS: { value: SortValue; label: string }[] = [
   { value: 'description-asc', label: 'Description (A-Z)' },
 ]
 
-const selectClass =
+export const selectClass =
   'rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 shadow-sm outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
 
 export function TransactionFilters({

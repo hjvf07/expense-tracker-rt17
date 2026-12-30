@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react'
 import { useTransactions } from '../hooks/useTransactions'
 import { TransactionFilters, type SortValue, type TypeFilter } from '../components/transactions/TransactionFilters'
+import { DateRangeFilter } from '../components/transactions/DateRangeFilter'
+import { FilterSummary } from '../components/transactions/FilterSummary'
 import { TransactionList } from '../components/transactions/TransactionList'
 import { TransactionForm } from '../components/transactions/TransactionForm'
 import { ExportMenu } from '../components/transactions/ExportMenu'
@@ -11,7 +13,29 @@ import { Card } from '../components/ui/Card'
 import { ListIcon, PlusIcon } from '../components/ui/icons'
 import { getCategoryById } from '../data/categories'
 import { buildCsvFilename, downloadCsv, transactionsToCsv } from '../lib/csv'
+import { getTotals } from '../lib/stats'
+import {
+  getPresetDateRange,
+  isDateWithinRange,
+  isValidDateRange,
+  type DateRange,
+  type DateRangePreset,
+} from '../lib/date'
 import type { SortDirection, SortField, Transaction, TransactionInput } from '../types'
+
+const DEFAULT_SORT: SortValue = 'date-desc'
+
+/**
+ * Resolves the active preset (or custom inputs) to the date range the
+ * transaction list is actually filtered against. An invalid custom range
+ * (start after end) degrades to "no date filter" rather than hiding every
+ * transaction — the inline warning in DateRangeFilter tells the user why.
+ */
+function resolveEffectiveDateRange(preset: DateRangePreset, customStart: string, customEnd: string): DateRange {
+  if (preset !== 'custom') return getPresetDateRange(preset)
+  const range: DateRange = { start: customStart || null, end: customEnd || null }
+  return isValidDateRange(range) ? range : { start: null, end: null }
+}
 
 export function Transactions() {
   const { transactions, addTransaction, updateTransaction, deleteTransaction } = useTransactions()
@@ -19,19 +43,28 @@ export function Transactions() {
   const [search, setSearch] = useState('')
   const [typeFilter, setTypeFilter] = useState<TypeFilter>('all')
   const [categoryFilter, setCategoryFilter] = useState('all')
-  const [sortValue, setSortValue] = useState<SortValue>('date-desc')
+  const [sortValue, setSortValue] = useState<SortValue>(DEFAULT_SORT)
+
+  const [datePreset, setDatePreset] = useState<DateRangePreset>('all')
+  const [customStart, setCustomStart] = useState('')
+  const [customEnd, setCustomEnd] = useState('')
 
   const [formOpen, setFormOpen] = useState(false)
   const [editingTransaction, setEditingTransaction] = useState<Transaction | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<Transaction | null>(null)
 
+  const dateRangeInvalid =
+    datePreset === 'custom' && !isValidDateRange({ start: customStart || null, end: customEnd || null })
+
   const filteredTransactions = useMemo(() => {
     const [sortField, sortDirection] = sortValue.split('-') as [SortField, SortDirection]
     const query = search.trim().toLowerCase()
+    const effectiveDateRange = resolveEffectiveDateRange(datePreset, customStart, customEnd)
 
     const filtered = transactions.filter((transaction) => {
       if (typeFilter !== 'all' && transaction.type !== typeFilter) return false
       if (categoryFilter !== 'all' && transaction.categoryId !== categoryFilter) return false
+      if (!isDateWithinRange(transaction.date, effectiveDateRange)) return false
       if (query) {
         const category = getCategoryById(transaction.categoryId)
         const haystack = `${transaction.description} ${category?.name ?? ''}`.toLowerCase()
@@ -46,7 +79,9 @@ export function Transactions() {
       if (sortField === 'description') return a.description.localeCompare(b.description) * direction
       return a.date.localeCompare(b.date) * direction
     })
-  }, [transactions, search, typeFilter, categoryFilter, sortValue])
+  }, [transactions, search, typeFilter, categoryFilter, sortValue, datePreset, customStart, customEnd])
+
+  const filteredTotals = useMemo(() => getTotals(filteredTransactions), [filteredTransactions])
 
   function openAddForm() {
     setEditingTransaction(null)
@@ -81,22 +116,60 @@ export function Transactions() {
     downloadCsv(buildCsvFilename('filtered'), transactionsToCsv(filteredTransactions))
   }
 
+  function handleResetFilters() {
+    setSearch('')
+    setTypeFilter('all')
+    setCategoryFilter('all')
+    setSortValue(DEFAULT_SORT)
+    setDatePreset('all')
+    setCustomStart('')
+    setCustomEnd('')
+  }
+
   const hasAnyTransactions = transactions.length > 0
+  const filtersAreDefault =
+    search === '' &&
+    typeFilter === 'all' &&
+    categoryFilter === 'all' &&
+    sortValue === DEFAULT_SORT &&
+    datePreset === 'all' &&
+    customStart === '' &&
+    customEnd === ''
 
   return (
     <div className="flex flex-col gap-5">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <TransactionFilters
-          search={search}
-          onSearchChange={setSearch}
-          typeFilter={typeFilter}
-          onTypeFilterChange={setTypeFilter}
-          categoryFilter={categoryFilter}
-          onCategoryFilterChange={setCategoryFilter}
-          sortValue={sortValue}
-          onSortChange={setSortValue}
-        />
-        <div className="flex shrink-0 gap-3">
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+        <div className="flex flex-col gap-3">
+          <TransactionFilters
+            search={search}
+            onSearchChange={setSearch}
+            typeFilter={typeFilter}
+            onTypeFilterChange={setTypeFilter}
+            categoryFilter={categoryFilter}
+            onCategoryFilterChange={setCategoryFilter}
+            sortValue={sortValue}
+            onSortChange={setSortValue}
+          />
+          <DateRangeFilter
+            preset={datePreset}
+            onPresetChange={setDatePreset}
+            customStart={customStart}
+            onCustomStartChange={setCustomStart}
+            customEnd={customEnd}
+            onCustomEndChange={setCustomEnd}
+            invalid={dateRangeInvalid}
+          />
+        </div>
+        <div className="flex shrink-0 flex-wrap items-center gap-3">
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={handleResetFilters}
+            disabled={filtersAreDefault}
+            className="shrink-0"
+          >
+            Reset filters
+          </Button>
           <ExportMenu
             totalCount={transactions.length}
             filteredCount={filteredTransactions.length}
@@ -110,6 +183,14 @@ export function Transactions() {
         </div>
       </div>
 
+      {hasAnyTransactions && (
+        <FilterSummary
+          count={filteredTransactions.length}
+          income={filteredTotals.income}
+          expenses={filteredTotals.expenses}
+        />
+      )}
+
       <Card>
         {filteredTransactions.length === 0 ? (
           <EmptyState
@@ -117,7 +198,7 @@ export function Transactions() {
             title={hasAnyTransactions ? 'No matching transactions' : 'No transactions yet'}
             description={
               hasAnyTransactions
-                ? 'Try adjusting your search or filters.'
+                ? 'Try adjusting your search, filters or date range.'
                 : 'Add your first income or expense to get started.'
             }
             action={
