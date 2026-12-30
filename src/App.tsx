@@ -4,6 +4,7 @@ import { Dashboard } from './pages/Dashboard'
 import { Transactions } from './pages/Transactions'
 import { Categories } from './pages/Categories'
 import { Budgets } from './pages/Budgets'
+import { Reports } from './pages/Reports'
 import { NotFound } from './pages/NotFound'
 
 function App() {
@@ -14,6 +15,7 @@ function App() {
         <Route path="transactions" element={<Transactions />} />
         <Route path="categories" element={<Categories />} />
         <Route path="budgets" element={<Budgets />} />
+        <Route path="reports" element={<Reports />} />
         <Route path="*" element={<NotFound />} />
       </Route>
     </Routes>

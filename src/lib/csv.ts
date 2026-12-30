@@ -32,6 +32,10 @@ export function buildCsvFilename(scope: ExportScope, date: Date = new Date()): s
   return `transactions-${scope}-${isoDate}.csv`
 }
 
+export function buildReportCsvFilename(start: string, end: string): string {
+  return `transactions-report-${start}-to-${end}.csv`
+}
+
 export function downloadCsv(filename: string, content: string): void {
   const blob = new Blob(['﻿', content], { type: 'text/csv;charset=utf-8;' })
   const url = URL.createObjectURL(blob)

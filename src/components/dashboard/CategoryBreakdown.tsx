@@ -7,22 +7,30 @@ import type { CategoryBreakdownItem } from '../../lib/stats'
 
 interface CategoryBreakdownProps {
   items: CategoryBreakdownItem[]
+  subtitle?: string
+  emptyTitle?: string
+  emptyDescription?: string
 }
 
-export function CategoryBreakdown({ items }: CategoryBreakdownProps) {
+export function CategoryBreakdown({
+  items,
+  subtitle = 'This month',
+  emptyTitle = 'No expenses this month',
+  emptyDescription = 'Expenses you add this month will appear here, grouped by category.',
+}: CategoryBreakdownProps) {
   return (
     <Card>
       <h3 className="text-base font-semibold text-slate-900 dark:text-white">
         Expense breakdown by category
       </h3>
-      <p className="text-sm text-slate-500 dark:text-slate-400">This month</p>
+      <p className="text-sm text-slate-500 dark:text-slate-400">{subtitle}</p>
 
       {items.length === 0 ? (
         <div className="mt-4">
           <EmptyState
             icon={<TagIcon className="h-6 w-6" />}
-            title="No expenses this month"
-            description="Expenses you add this month will appear here, grouped by category."
+            title={emptyTitle}
+            description={emptyDescription}
           />
         </div>
       ) : (

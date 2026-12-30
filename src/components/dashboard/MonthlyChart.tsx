@@ -6,11 +6,13 @@ import type { MonthlySummary } from '../../lib/stats'
 
 interface MonthlyChartProps {
   data: MonthlySummary[]
+  title?: string
+  subtitle?: string
 }
 
 const TICK_FRACTIONS = [0, 0.25, 0.5, 0.75, 1]
 
-export function MonthlyChart({ data }: MonthlyChartProps) {
+export function MonthlyChart({ data, title = 'Income vs. expenses', subtitle = 'Last 6 months' }: MonthlyChartProps) {
   const [activeKey, setActiveKey] = useState<string | null>(null)
 
   const maxValue = Math.max(1, ...data.flatMap((month) => [month.income, month.expenses]))
@@ -20,10 +22,8 @@ export function MonthlyChart({ data }: MonthlyChartProps) {
     <Card>
       <div className="flex items-center justify-between">
         <div>
-          <h3 className="text-base font-semibold text-slate-900 dark:text-white">
-            Income vs. expenses
-          </h3>
-          <p className="text-sm text-slate-500 dark:text-slate-400">Last 6 months</p>
+          <h3 className="text-base font-semibold text-slate-900 dark:text-white">{title}</h3>
+          <p className="text-sm text-slate-500 dark:text-slate-400">{subtitle}</p>
         </div>
         <ul className="flex items-center gap-4 text-sm text-slate-600 dark:text-slate-300">
           <li className="flex items-center gap-1.5">
@@ -114,7 +114,7 @@ export function MonthlyChart({ data }: MonthlyChartProps) {
       </div>
 
       <table className="sr-only">
-        <caption>Monthly income and expenses for the last 6 months</caption>
+        <caption>Monthly income and expenses for {subtitle}</caption>
         <thead>
           <tr>
             <th scope="col">Month</th>
