@@ -1,8 +1,9 @@
-import { screen, within } from '@testing-library/react'
+import { fireEvent, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Transactions } from './Transactions'
 import { renderWithProviders, buildTransaction } from '../test/test-utils'
+import { addDays, addMonths, startOfMonth, startOfYear, toISODate } from '../lib/date'
 
 function mockDownload() {
   const createObjectURL = vi.fn<(blob: Blob) => string>(() => 'blob:mock-url')
@@ -144,6 +145,263 @@ describe('Transactions page', () => {
 
       expect(screen.getByRole('menuitem', { name: /export all transactions/i })).toBeDisabled()
       expect(screen.getByRole('menuitem', { name: /export filtered results/i })).toBeDisabled()
+    })
+  })
+
+  describe('date range filtering', () => {
+    // Every fixture date below is computed relative to the REAL current
+    // date (never mocked) using the same lib/date.ts helpers the feature
+    // itself uses, so these tests stay deterministic on any day of the
+    // year without depending on fake-timer/userEvent interaction quirks.
+    const today = new Date()
+    const thisMonthTodayIso = toISODate(today)
+    const thisMonthStartIso = toISODate(startOfMonth(today))
+    const lastMonthEndIso = toISODate(addDays(startOfMonth(today), -1))
+    const lastMonthStartIso = toISODate(startOfMonth(addMonths(today, -1)))
+    const withinLast3MonthsIso = toISODate(startOfMonth(addMonths(today, -2)))
+    const beforeLast3MonthsIso = toISODate(addDays(startOfMonth(addMonths(today, -2)), -1))
+    const thisYearStartIso = toISODate(startOfYear(today))
+    const lastYearEndIso = toISODate(addDays(startOfYear(today), -1))
+
+    const thisMonthToday = buildTransaction({ id: 'this-month-today', description: 'This month today', date: thisMonthTodayIso })
+    const thisMonthStart = buildTransaction({
+      id: 'this-month-start',
+      description: 'This month start',
+      date: thisMonthStartIso,
+      type: 'income',
+      amount: 500,
+    })
+    const lastMonthEnd = buildTransaction({ id: 'last-month-end', description: 'Last month end', date: lastMonthEndIso })
+    const lastMonthStart = buildTransaction({
+      id: 'last-month-start',
+      description: 'Last month start',
+      date: lastMonthStartIso,
+      type: 'income',
+      amount: 300,
+    })
+    const withinLast3Months = buildTransaction({
+      id: 'within-last-3',
+      description: 'Within last 3 months',
+      date: withinLast3MonthsIso,
+    })
+    const beforeLast3Months = buildTransaction({
+      id: 'before-last-3',
+      description: 'Before last 3 months',
+      date: beforeLast3MonthsIso,
+    })
+    const thisYearStart = buildTransaction({
+      id: 'this-year-start',
+      description: 'This year start',
+      date: thisYearStartIso,
+      type: 'income',
+      amount: 1000,
+    })
+    const lastYearEnd = buildTransaction({ id: 'last-year-end', description: 'Last year end', date: lastYearEndIso })
+
+    const allFixtureTransactions = [
+      thisMonthToday,
+      thisMonthStart,
+      lastMonthEnd,
+      lastMonthStart,
+      withinLast3Months,
+      beforeLast3Months,
+      thisYearStart,
+      lastYearEnd,
+    ]
+
+    it('"This month" includes only the current calendar month, inclusive of its first day', async () => {
+      const user = userEvent.setup()
+      renderWithProviders(<Transactions />, { initialTransactions: allFixtureTransactions })
+
+      await user.selectOptions(screen.getByLabelText(/filter by date range/i), 'this-month')
+
+      expect(screen.getByText('This month today')).toBeInTheDocument()
+      expect(screen.getByText('This month start')).toBeInTheDocument()
+      expect(screen.queryByText('Last month end')).not.toBeInTheDocument()
+      expect(screen.queryByText('Before last 3 months')).not.toBeInTheDocument()
+    })
+
+    it('"Last month" includes only the previous calendar month, inclusive of its last day', async () => {
+      const user = userEvent.setup()
+      renderWithProviders(<Transactions />, { initialTransactions: allFixtureTransactions })
+
+      await user.selectOptions(screen.getByLabelText(/filter by date range/i), 'last-month')
+
+      expect(screen.getByText('Last month end')).toBeInTheDocument()
+      expect(screen.getByText('Last month start')).toBeInTheDocument()
+      expect(screen.queryByText('This month today')).not.toBeInTheDocument()
+      expect(screen.queryByText('Within last 3 months')).not.toBeInTheDocument()
+    })
+
+    it('"Last 3 months" spans the current month and the two calendar months before it', async () => {
+      const user = userEvent.setup()
+      renderWithProviders(<Transactions />, { initialTransactions: allFixtureTransactions })
+
+      await user.selectOptions(screen.getByLabelText(/filter by date range/i), 'last-3-months')
+
+      expect(screen.getByText('This month today')).toBeInTheDocument()
+      expect(screen.getByText('Last month start')).toBeInTheDocument()
+      expect(screen.getByText('Within last 3 months')).toBeInTheDocument()
+      expect(screen.queryByText('Before last 3 months')).not.toBeInTheDocument()
+    })
+
+    it('"This year" includes only the current calendar year, inclusive of January 1st', async () => {
+      const user = userEvent.setup()
+      renderWithProviders(<Transactions />, { initialTransactions: allFixtureTransactions })
+
+      await user.selectOptions(screen.getByLabelText(/filter by date range/i), 'this-year')
+
+      expect(screen.getByText('This year start')).toBeInTheDocument()
+      expect(screen.getByText('This month today')).toBeInTheDocument()
+      expect(screen.queryByText('Last year end')).not.toBeInTheDocument()
+    })
+
+    it('"All time" (the default) shows every transaction regardless of date', () => {
+      renderWithProviders(<Transactions />, { initialTransactions: allFixtureTransactions })
+
+      for (const transaction of allFixtureTransactions) {
+        expect(screen.getByText(transaction.description)).toBeInTheDocument()
+      }
+    })
+
+    it('a custom range with the same start and end date matches only that exact day', async () => {
+      const user = userEvent.setup()
+      renderWithProviders(<Transactions />, { initialTransactions: allFixtureTransactions })
+
+      await user.selectOptions(screen.getByLabelText(/filter by date range/i), 'custom')
+      const startInput = screen.getByLabelText(/custom range start date/i)
+      const endInput = screen.getByLabelText(/custom range end date/i)
+      fireEvent.change(startInput, { target: { value: lastMonthStartIso } })
+      fireEvent.change(endInput, { target: { value: lastMonthStartIso } })
+
+      expect(screen.getByText('Last month start')).toBeInTheDocument()
+      expect(screen.queryByText('Last month end')).not.toBeInTheDocument()
+    })
+
+    it('shows an inline warning and ignores the date filter when the custom range is invalid', async () => {
+      renderWithProviders(<Transactions />, { initialTransactions: allFixtureTransactions })
+
+      await userEvent.setup().selectOptions(screen.getByLabelText(/filter by date range/i), 'custom')
+      const startInput = screen.getByLabelText(/custom range start date/i)
+      const endInput = screen.getByLabelText(/custom range end date/i)
+      // An arbitrary start-after-end pair; the specific values don't matter,
+      // only that start sorts after end.
+      fireEvent.change(startInput, { target: { value: '2030-06-30' } })
+      fireEvent.change(endInput, { target: { value: '2030-06-01' } })
+
+      expect(screen.getByRole('alert')).toHaveTextContent(/start date must be on or before end date/i)
+      // Gracefully degrades to "no date filter" rather than hiding everything.
+      expect(screen.getByText('This month today')).toBeInTheDocument()
+      expect(screen.getByText('Last year end')).toBeInTheDocument()
+    })
+
+    it('shows the empty state, not an error, when the date range matches nothing', async () => {
+      renderWithProviders(<Transactions />, {
+        initialTransactions: [thisMonthToday],
+      })
+
+      await userEvent.setup().selectOptions(screen.getByLabelText(/filter by date range/i), 'custom')
+      const startInput = screen.getByLabelText(/custom range start date/i)
+      const endInput = screen.getByLabelText(/custom range end date/i)
+      fireEvent.change(startInput, { target: { value: '2000-01-01' } })
+      fireEvent.change(endInput, { target: { value: '2000-01-31' } })
+
+      expect(screen.getByText(/no matching transactions/i)).toBeInTheDocument()
+      expect(screen.queryByText('This month today')).not.toBeInTheDocument()
+    })
+
+    it('combines the date filter with type, category and search filters together', async () => {
+      const user = userEvent.setup()
+      renderWithProviders(<Transactions />, {
+        initialTransactions: [
+          buildTransaction({ id: 'a', description: 'This-month groceries', date: thisMonthTodayIso, type: 'expense', categoryId: 'food' }),
+          buildTransaction({ id: 'b', description: 'This-month paycheck', date: thisMonthTodayIso, type: 'income', categoryId: 'salary' }),
+          buildTransaction({ id: 'c', description: 'Last-month groceries', date: lastMonthStartIso, type: 'expense', categoryId: 'food' }),
+        ],
+      })
+
+      await user.selectOptions(screen.getByLabelText(/filter by date range/i), 'this-month')
+      await user.selectOptions(screen.getByLabelText(/filter by type/i), 'expense')
+      await user.type(screen.getByLabelText(/search transactions/i), 'groceries')
+
+      expect(screen.getByText('This-month groceries')).toBeInTheDocument()
+      expect(screen.queryByText('This-month paycheck')).not.toBeInTheDocument()
+      expect(screen.queryByText('Last-month groceries')).not.toBeInTheDocument()
+    })
+
+    it('displays the matching count and the income/expense totals for the current filters', async () => {
+      const user = userEvent.setup()
+      renderWithProviders(<Transactions />, { initialTransactions: allFixtureTransactions })
+
+      await user.selectOptions(screen.getByLabelText(/filter by date range/i), 'this-month')
+
+      // this-month = thisMonthToday (expense, $50) + thisMonthStart (income, $500)
+      expect(screen.getByText('2 transactions')).toBeInTheDocument()
+      expect(screen.getByText('$500.00')).toBeInTheDocument()
+      expect(screen.getByText('$50.00')).toBeInTheDocument()
+    })
+
+    it('Reset filters restores search, type, category, sort and date filters to their defaults', async () => {
+      const user = userEvent.setup()
+      renderWithProviders(<Transactions />, { initialTransactions: allFixtureTransactions })
+
+      await user.type(screen.getByLabelText(/search transactions/i), 'month')
+      await user.selectOptions(screen.getByLabelText(/filter by type/i), 'income')
+      await user.selectOptions(screen.getByLabelText(/filter by date range/i), 'this-year')
+
+      expect(screen.queryByText('Last year end')).not.toBeInTheDocument()
+
+      await user.click(screen.getByRole('button', { name: /reset filters/i }))
+
+      expect(screen.getByLabelText<HTMLInputElement>(/search transactions/i).value).toBe('')
+      expect(screen.getByLabelText<HTMLSelectElement>(/filter by type/i).value).toBe('all')
+      expect(screen.getByLabelText<HTMLSelectElement>(/filter by date range/i).value).toBe('all')
+      for (const transaction of allFixtureTransactions) {
+        expect(screen.getByText(transaction.description)).toBeInTheDocument()
+      }
+    })
+
+    it('the Reset filters button is disabled when every filter is already at its default', () => {
+      renderWithProviders(<Transactions />, { initialTransactions: allFixtureTransactions })
+
+      expect(screen.getByRole('button', { name: /reset filters/i })).toBeDisabled()
+    })
+
+    describe('filtered CSV export respects the selected date range', () => {
+      afterEach(() => {
+        vi.restoreAllMocks()
+      })
+
+      it('only includes transactions inside the active date range in the exported CSV', async () => {
+        const user = userEvent.setup()
+        const { createObjectURL } = mockDownload()
+        renderWithProviders(<Transactions />, { initialTransactions: allFixtureTransactions })
+
+        await user.selectOptions(screen.getByLabelText(/filter by date range/i), 'this-month')
+        await user.click(screen.getByRole('button', { name: /export csv/i }))
+        await user.click(screen.getByRole('menuitem', { name: /export filtered results/i }))
+
+        const blob = createObjectURL.mock.calls[0][0] as Blob
+        const text = await readBlobText(blob)
+        expect(text).toContain('This month today')
+        expect(text).toContain('This month start')
+        expect(text).not.toContain('Last month end')
+        expect(text).not.toContain('Last year end')
+      })
+
+      it('export all still ignores the date filter, matching the existing "export all" contract', async () => {
+        const user = userEvent.setup()
+        const { createObjectURL } = mockDownload()
+        renderWithProviders(<Transactions />, { initialTransactions: allFixtureTransactions })
+
+        await user.selectOptions(screen.getByLabelText(/filter by date range/i), 'this-month')
+        await user.click(screen.getByRole('button', { name: /export csv/i }))
+        await user.click(screen.getByRole('menuitem', { name: /export all transactions/i }))
+
+        const blob = createObjectURL.mock.calls[0][0] as Blob
+        const text = await readBlobText(blob)
+        expect(text).toContain('Last year end')
+      })
     })
   })
 })
