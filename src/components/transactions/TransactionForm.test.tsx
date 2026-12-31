@@ -2,6 +2,17 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { TransactionForm } from './TransactionForm'
+import type { Transaction } from '../../types'
+
+const sourceTransaction: Transaction = {
+  id: 'txn-1',
+  type: 'expense',
+  amount: 42.5,
+  categoryId: 'food',
+  description: 'Lunch with team',
+  date: '2026-01-15',
+  createdAt: '2026-01-15T00:00:00.000Z',
+}
 
 describe('TransactionForm', () => {
   it('shows validation errors when required fields are missing', async () => {
@@ -68,5 +79,54 @@ describe('TransactionForm', () => {
 
     expect(screen.getByRole('option', { name: 'Salary' })).toBeInTheDocument()
     expect(screen.queryByRole('option', { name: 'Housing' })).not.toBeInTheDocument()
+  })
+
+  describe('duplicating a transaction', () => {
+    it('prefills the form from duplicateFrom and labels it as a duplicate, not an edit', () => {
+      render(
+        <TransactionForm
+          open
+          transaction={null}
+          duplicateFrom={sourceTransaction}
+          onClose={vi.fn()}
+          onSubmit={vi.fn()}
+        />,
+      )
+
+      expect(screen.getByRole('heading', { name: /duplicate transaction/i })).toBeInTheDocument()
+      expect(screen.getByLabelText<HTMLInputElement>(/amount/i).value).toBe('42.5')
+      expect(screen.getByLabelText<HTMLInputElement>(/description/i).value).toBe('Lunch with team')
+      expect(screen.getByLabelText<HTMLSelectElement>(/category/i).value).toBe('food')
+      expect(screen.getByLabelText<HTMLInputElement>(/date/i).value).toBe('2026-01-15')
+      // Submitting from a duplicate uses the "add" wording, never "save changes" (which is edit-only).
+      expect(screen.getByRole('button', { name: /add transaction/i })).toBeInTheDocument()
+    })
+
+    it('submits the edited duplicate values without any reference to the source id', async () => {
+      const user = userEvent.setup()
+      const onSubmit = vi.fn()
+
+      render(
+        <TransactionForm
+          open
+          transaction={null}
+          duplicateFrom={sourceTransaction}
+          onClose={vi.fn()}
+          onSubmit={onSubmit}
+        />,
+      )
+
+      await user.clear(screen.getByLabelText(/description/i))
+      await user.type(screen.getByLabelText(/description/i), 'Lunch with team (copy)')
+      await user.click(screen.getByRole('button', { name: /add transaction/i }))
+
+      expect(onSubmit).toHaveBeenCalledWith({
+        type: 'expense',
+        amount: 42.5,
+        categoryId: 'food',
+        description: 'Lunch with team (copy)',
+        date: '2026-01-15',
+      })
+    })
   })
 })

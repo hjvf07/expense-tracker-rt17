@@ -72,6 +72,96 @@ describe('Transactions page', () => {
     expect(await screen.findByText('Coffee shop')).toBeInTheDocument()
   })
 
+  describe('duplicating a transaction', () => {
+    it('opens the form prefilled from the source transaction, labelled as a duplicate', async () => {
+      const user = userEvent.setup()
+      renderWithProviders(<Transactions />, {
+        initialTransactions: [
+          buildTransaction({ id: '1', description: 'Weekly groceries', amount: 80, date: '2026-01-10' }),
+        ],
+      })
+
+      await user.click(screen.getByRole('button', { name: /duplicate weekly groceries/i }))
+
+      const dialog = screen.getByRole('dialog')
+      expect(within(dialog).getByRole('heading', { name: /duplicate transaction/i })).toBeInTheDocument()
+      expect(within(dialog).getByLabelText<HTMLInputElement>(/amount/i).value).toBe('80')
+      expect(within(dialog).getByLabelText<HTMLInputElement>(/description/i).value).toBe('Weekly groceries')
+      expect(within(dialog).getByLabelText<HTMLInputElement>(/date/i).value).toBe('2026-01-10')
+    })
+
+    it('creates a new transaction with a unique id on save, leaving the original untouched', async () => {
+      const user = userEvent.setup()
+      renderWithProviders(<Transactions />, {
+        initialTransactions: [
+          buildTransaction({ id: '1', description: 'Weekly groceries', amount: 80, date: '2026-01-10' }),
+        ],
+      })
+
+      await user.click(screen.getByRole('button', { name: /duplicate weekly groceries/i }))
+
+      const dialog = screen.getByRole('dialog')
+      await user.clear(within(dialog).getByLabelText(/description/i))
+      await user.type(within(dialog).getByLabelText(/description/i), 'Weekly groceries (copy)')
+      await user.click(within(dialog).getByRole('button', { name: /add transaction/i }))
+
+      expect(await screen.findByText('Weekly groceries (copy)')).toBeInTheDocument()
+      // Original is preserved, unmodified, alongside the new duplicate.
+      expect(screen.getByText('Weekly groceries')).toBeInTheDocument()
+      expect(screen.getAllByText(/weekly groceries/i)).toHaveLength(2)
+    })
+
+    it('leaves data unchanged when duplication is cancelled', async () => {
+      const user = userEvent.setup()
+      renderWithProviders(<Transactions />, {
+        initialTransactions: [
+          buildTransaction({ id: '1', description: 'Weekly groceries', amount: 80, date: '2026-01-10' }),
+        ],
+      })
+
+      await user.click(screen.getByRole('button', { name: /duplicate weekly groceries/i }))
+
+      const dialog = screen.getByRole('dialog')
+      await user.clear(within(dialog).getByLabelText(/description/i))
+      await user.type(within(dialog).getByLabelText(/description/i), 'Should not be saved')
+      await user.click(within(dialog).getByRole('button', { name: /cancel/i }))
+
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      expect(screen.queryByText('Should not be saved')).not.toBeInTheDocument()
+      expect(screen.getAllByText('Weekly groceries')).toHaveLength(1)
+    })
+
+    it('does not modify the original transaction when editing it after a duplicate was created', async () => {
+      const user = userEvent.setup()
+      renderWithProviders(<Transactions />, {
+        initialTransactions: [
+          buildTransaction({ id: '1', description: 'Weekly groceries', amount: 80, date: '2026-01-10' }),
+        ],
+      })
+
+      await user.click(screen.getByRole('button', { name: /duplicate weekly groceries/i }))
+      let dialog = screen.getByRole('dialog')
+      await user.clear(within(dialog).getByLabelText(/description/i))
+      await user.type(within(dialog).getByLabelText(/description/i), 'Weekly groceries (copy)')
+      await user.click(within(dialog).getByRole('button', { name: /add transaction/i }))
+
+      expect(await screen.findByText('Weekly groceries (copy)')).toBeInTheDocument()
+      expect(screen.getByText('Weekly groceries')).toBeInTheDocument()
+
+      // Editing the original afterwards must still behave as an edit (update), not a duplicate.
+      await user.click(screen.getByRole('button', { name: /^edit weekly groceries$/i }))
+      dialog = screen.getByRole('dialog')
+      expect(within(dialog).getByRole('heading', { name: /^edit transaction$/i })).toBeInTheDocument()
+      await user.clear(within(dialog).getByLabelText(/description/i))
+      await user.type(within(dialog).getByLabelText(/description/i), 'Weekly groceries (edited)')
+      await user.click(within(dialog).getByRole('button', { name: /save changes/i }))
+
+      expect(await screen.findByText('Weekly groceries (edited)')).toBeInTheDocument()
+      expect(screen.queryByText('Weekly groceries')).not.toBeInTheDocument()
+      expect(screen.getByText('Weekly groceries (copy)')).toBeInTheDocument()
+    })
+  })
+
   it('deletes a transaction after confirming', async () => {
     const user = userEvent.setup()
     renderWithProviders(<Transactions />, {

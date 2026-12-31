@@ -8,6 +8,7 @@ import type { Transaction, TransactionInput, TransactionType } from '../../types
 interface TransactionFormProps {
   open: boolean
   transaction: Transaction | null
+  duplicateFrom?: Transaction | null
   onClose: () => void
   onSubmit: (input: TransactionInput) => void
 }
@@ -46,16 +47,17 @@ function getInitialState(transaction: Transaction | null): FormState {
   }
 }
 
-export function TransactionForm({ open, transaction, onClose, onSubmit }: TransactionFormProps) {
-  const [form, setForm] = useState<FormState>(() => getInitialState(transaction))
+export function TransactionForm({ open, transaction, duplicateFrom, onClose, onSubmit }: TransactionFormProps) {
+  const prefillSource = transaction ?? duplicateFrom ?? null
+  const [form, setForm] = useState<FormState>(() => getInitialState(prefillSource))
   const [errors, setErrors] = useState<FormErrors>({})
 
   useEffect(() => {
     if (open) {
-      setForm(getInitialState(transaction))
+      setForm(getInitialState(prefillSource))
       setErrors({})
     }
-  }, [open, transaction])
+  }, [open, prefillSource])
 
   const categories = getCategoriesByType(form.type)
 
@@ -104,7 +106,11 @@ export function TransactionForm({ open, transaction, onClose, onSubmit }: Transa
     'w-full rounded-lg border px-3 py-2 text-sm text-slate-900 shadow-sm outline-none transition-colors focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 dark:bg-slate-800 dark:text-white'
 
   return (
-    <Modal open={open} title={transaction ? 'Edit transaction' : 'Add transaction'} onClose={onClose}>
+    <Modal
+      open={open}
+      title={transaction ? 'Edit transaction' : duplicateFrom ? 'Duplicate transaction' : 'Add transaction'}
+      onClose={onClose}
+    >
       <form noValidate onSubmit={handleSubmit} className="flex flex-col gap-4">
         <div className="grid grid-cols-2 gap-2 rounded-lg bg-slate-100 p-1 dark:bg-slate-800">
           {(['expense', 'income'] as const).map((type) => (
