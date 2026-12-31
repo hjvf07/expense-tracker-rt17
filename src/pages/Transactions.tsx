@@ -51,6 +51,7 @@ export function Transactions() {
 
   const [formOpen, setFormOpen] = useState(false)
   const [editingTransaction, setEditingTransaction] = useState<Transaction | null>(null)
+  const [duplicateSource, setDuplicateSource] = useState<Transaction | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<Transaction | null>(null)
 
   const dateRangeInvalid =
@@ -85,12 +86,26 @@ export function Transactions() {
 
   function openAddForm() {
     setEditingTransaction(null)
+    setDuplicateSource(null)
     setFormOpen(true)
   }
 
   function openEditForm(transaction: Transaction) {
     setEditingTransaction(transaction)
+    setDuplicateSource(null)
     setFormOpen(true)
+  }
+
+  function openDuplicateForm(transaction: Transaction) {
+    setEditingTransaction(null)
+    setDuplicateSource(transaction)
+    setFormOpen(true)
+  }
+
+  function closeForm() {
+    setFormOpen(false)
+    setEditingTransaction(null)
+    setDuplicateSource(null)
   }
 
   function handleFormSubmit(input: TransactionInput) {
@@ -99,8 +114,7 @@ export function Transactions() {
     } else {
       addTransaction(input)
     }
-    setFormOpen(false)
-    setEditingTransaction(null)
+    closeForm()
   }
 
   function handleConfirmDelete() {
@@ -213,6 +227,7 @@ export function Transactions() {
           <TransactionList
             transactions={filteredTransactions}
             onEdit={openEditForm}
+            onDuplicate={openDuplicateForm}
             onDeleteRequest={setDeleteTarget}
           />
         )}
@@ -221,7 +236,8 @@ export function Transactions() {
       <TransactionForm
         open={formOpen}
         transaction={editingTransaction}
-        onClose={() => setFormOpen(false)}
+        duplicateFrom={duplicateSource}
+        onClose={closeForm}
         onSubmit={handleFormSubmit}
       />
 

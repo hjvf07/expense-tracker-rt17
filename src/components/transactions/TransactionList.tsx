@@ -1,6 +1,6 @@
 import { getCategoryById } from '../../data/categories'
 import { CategoryIcon } from '../ui/CategoryIcon'
-import { PencilIcon, TrashIcon } from '../ui/icons'
+import { CopyIcon, PencilIcon, TrashIcon } from '../ui/icons'
 import { formatCurrency } from '../../lib/format'
 import { formatDisplayDate } from '../../lib/date'
 import type { Transaction } from '../../types'
@@ -8,10 +8,11 @@ import type { Transaction } from '../../types'
 interface TransactionListProps {
   transactions: Transaction[]
   onEdit: (transaction: Transaction) => void
+  onDuplicate: (transaction: Transaction) => void
   onDeleteRequest: (transaction: Transaction) => void
 }
 
-export function TransactionList({ transactions, onEdit, onDeleteRequest }: TransactionListProps) {
+export function TransactionList({ transactions, onEdit, onDuplicate, onDeleteRequest }: TransactionListProps) {
   return (
     <ul className="flex flex-col divide-y divide-slate-100 dark:divide-slate-800">
       {transactions.map((transaction) => {
@@ -44,6 +45,14 @@ export function TransactionList({ transactions, onEdit, onDeleteRequest }: Trans
                 className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
               >
                 <PencilIcon className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => onDuplicate(transaction)}
+                aria-label={`Duplicate ${transaction.description}`}
+                className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
+              >
+                <CopyIcon className="h-4 w-4" />
               </button>
               <button
                 type="button"
