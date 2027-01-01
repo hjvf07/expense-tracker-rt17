@@ -516,4 +516,194 @@ describe('Transactions page', () => {
       })
     })
   })
+
+  describe('amount range filtering', () => {
+    const small = buildTransaction({ id: 'small', description: 'Small expense', amount: 5, type: 'expense' })
+    const lowerBound = buildTransaction({ id: 'lower-bound', description: 'At lower bound', amount: 10, type: 'expense' })
+    const middle = buildTransaction({ id: 'middle', description: 'Middle expense', amount: 30, type: 'expense' })
+    const upperBound = buildTransaction({ id: 'upper-bound', description: 'At upper bound', amount: 50, type: 'income' })
+    const large = buildTransaction({ id: 'large', description: 'Large income', amount: 100, type: 'income' })
+
+    const allAmountFixtures = [small, lowerBound, middle, upperBound, large]
+
+    it('filters by a minimum amount only, inclusive of the boundary', async () => {
+      const user = userEvent.setup()
+      renderWithProviders(<Transactions />, { initialTransactions: allAmountFixtures })
+
+      await user.type(screen.getByLabelText(/minimum amount/i), '10')
+
+      expect(screen.queryByText('Small expense')).not.toBeInTheDocument()
+      expect(screen.getByText('At lower bound')).toBeInTheDocument()
+      expect(screen.getByText('Middle expense')).toBeInTheDocument()
+      expect(screen.getByText('At upper bound')).toBeInTheDocument()
+      expect(screen.getByText('Large income')).toBeInTheDocument()
+    })
+
+    it('filters by a maximum amount only, inclusive of the boundary', async () => {
+      const user = userEvent.setup()
+      renderWithProviders(<Transactions />, { initialTransactions: allAmountFixtures })
+
+      await user.type(screen.getByLabelText(/maximum amount/i), '50')
+
+      expect(screen.getByText('Small expense')).toBeInTheDocument()
+      expect(screen.getByText('At lower bound')).toBeInTheDocument()
+      expect(screen.getByText('Middle expense')).toBeInTheDocument()
+      expect(screen.getByText('At upper bound')).toBeInTheDocument()
+      expect(screen.queryByText('Large income')).not.toBeInTheDocument()
+    })
+
+    it('combines minimum and maximum into an inclusive range', async () => {
+      const user = userEvent.setup()
+      renderWithProviders(<Transactions />, { initialTransactions: allAmountFixtures })
+
+      await user.type(screen.getByLabelText(/minimum amount/i), '10')
+      await user.type(screen.getByLabelText(/maximum amount/i), '50')
+
+      expect(screen.queryByText('Small expense')).not.toBeInTheDocument()
+      expect(screen.getByText('At lower bound')).toBeInTheDocument()
+      expect(screen.getByText('Middle expense')).toBeInTheDocument()
+      expect(screen.getByText('At upper bound')).toBeInTheDocument()
+      expect(screen.queryByText('Large income')).not.toBeInTheDocument()
+    })
+
+    it('applies the same amount bounds to income and expenses alike', async () => {
+      const user = userEvent.setup()
+      renderWithProviders(<Transactions />, {
+        initialTransactions: [
+          buildTransaction({ id: 'exp-40', description: 'Expense 40', amount: 40, type: 'expense' }),
+          buildTransaction({ id: 'inc-40', description: 'Income 40', amount: 40, type: 'income' }),
+        ],
+      })
+
+      await user.type(screen.getByLabelText(/minimum amount/i), '40')
+      await user.type(screen.getByLabelText(/maximum amount/i), '40')
+
+      expect(screen.getByText('Expense 40')).toBeInTheDocument()
+      expect(screen.getByText('Income 40')).toBeInTheDocument()
+    })
+
+    it('shows an inline warning and ignores the amount filter when the range is negative', async () => {
+      const user = userEvent.setup()
+      renderWithProviders(<Transactions />, { initialTransactions: allAmountFixtures })
+
+      await user.type(screen.getByLabelText(/minimum amount/i), '-5')
+
+      expect(screen.getByRole('alert')).toHaveTextContent(/enter a valid, non-negative range/i)
+      // Gracefully degrades to "no amount filter" rather than hiding everything.
+      for (const transaction of allAmountFixtures) {
+        expect(screen.getByText(transaction.description)).toBeInTheDocument()
+      }
+    })
+
+    it('shows an inline warning and ignores the amount filter when the range is reversed', async () => {
+      const user = userEvent.setup()
+      renderWithProviders(<Transactions />, { initialTransactions: allAmountFixtures })
+
+      await user.type(screen.getByLabelText(/minimum amount/i), '50')
+      await user.type(screen.getByLabelText(/maximum amount/i), '10')
+
+      expect(screen.getByRole('alert')).toHaveTextContent(/enter a valid, non-negative range/i)
+      for (const transaction of allAmountFixtures) {
+        expect(screen.getByText(transaction.description)).toBeInTheDocument()
+      }
+    })
+
+    it('shows the empty state, not an error, when the amount range matches nothing', async () => {
+      const user = userEvent.setup()
+      renderWithProviders(<Transactions />, { initialTransactions: allAmountFixtures })
+
+      await user.type(screen.getByLabelText(/minimum amount/i), '1000')
+
+      expect(screen.getByText(/no matching transactions/i)).toBeInTheDocument()
+    })
+
+    it('combines the amount filter with type, category and search filters together', async () => {
+      const user = userEvent.setup()
+      renderWithProviders(<Transactions />, {
+        initialTransactions: [
+          buildTransaction({ id: 'a', description: 'Cheap groceries', amount: 15, type: 'expense', categoryId: 'food' }),
+          buildTransaction({ id: 'b', description: 'Expensive groceries', amount: 90, type: 'expense', categoryId: 'food' }),
+          buildTransaction({ id: 'c', description: 'Cheap paycheck', amount: 15, type: 'income', categoryId: 'salary' }),
+        ],
+      })
+
+      await user.selectOptions(screen.getByLabelText(/filter by type/i), 'expense')
+      await user.type(screen.getByLabelText(/minimum amount/i), '10')
+      await user.type(screen.getByLabelText(/maximum amount/i), '50')
+      await user.type(screen.getByLabelText(/search transactions/i), 'groceries')
+
+      expect(screen.getByText('Cheap groceries')).toBeInTheDocument()
+      expect(screen.queryByText('Expensive groceries')).not.toBeInTheDocument()
+      expect(screen.queryByText('Cheap paycheck')).not.toBeInTheDocument()
+    })
+
+    it('updates the matching count and totals as the amount filter changes', async () => {
+      const user = userEvent.setup()
+      renderWithProviders(<Transactions />, { initialTransactions: allAmountFixtures })
+
+      await user.type(screen.getByLabelText(/minimum amount/i), '10')
+      await user.type(screen.getByLabelText(/maximum amount/i), '50')
+
+      const expectedTotals = getTotals([lowerBound, middle, upperBound])
+      expect(screen.getByText('3 transactions')).toBeInTheDocument()
+      expect(screen.getByText(formatCurrency(expectedTotals.income))).toBeInTheDocument()
+      expect(screen.getByText(formatCurrency(expectedTotals.expenses))).toBeInTheDocument()
+    })
+
+    it('Reset filters clears the amount range', async () => {
+      const user = userEvent.setup()
+      renderWithProviders(<Transactions />, { initialTransactions: allAmountFixtures })
+
+      await user.type(screen.getByLabelText(/minimum amount/i), '10')
+      await user.type(screen.getByLabelText(/maximum amount/i), '50')
+      expect(screen.queryByText('Small expense')).not.toBeInTheDocument()
+
+      await user.click(screen.getByRole('button', { name: /reset filters/i }))
+
+      expect(screen.getByLabelText<HTMLInputElement>(/minimum amount/i).value).toBe('')
+      expect(screen.getByLabelText<HTMLInputElement>(/maximum amount/i).value).toBe('')
+      for (const transaction of allAmountFixtures) {
+        expect(screen.getByText(transaction.description)).toBeInTheDocument()
+      }
+    })
+
+    describe('filtered CSV export respects the selected amount range', () => {
+      afterEach(() => {
+        vi.restoreAllMocks()
+      })
+
+      it('only includes transactions inside the active amount range in the exported CSV', async () => {
+        const user = userEvent.setup()
+        const { createObjectURL } = mockDownload()
+        renderWithProviders(<Transactions />, { initialTransactions: allAmountFixtures })
+
+        await user.type(screen.getByLabelText(/minimum amount/i), '10')
+        await user.type(screen.getByLabelText(/maximum amount/i), '50')
+        await user.click(screen.getByRole('button', { name: /export csv/i }))
+        await user.click(screen.getByRole('menuitem', { name: /export filtered results/i }))
+
+        const blob = createObjectURL.mock.calls[0][0] as Blob
+        const text = await readBlobText(blob)
+        expect(text).toContain('At lower bound')
+        expect(text).toContain('At upper bound')
+        expect(text).not.toContain('Small expense')
+        expect(text).not.toContain('Large income')
+      })
+
+      it('export all still ignores the amount filter, matching the existing "export all" contract', async () => {
+        const user = userEvent.setup()
+        const { createObjectURL } = mockDownload()
+        renderWithProviders(<Transactions />, { initialTransactions: allAmountFixtures })
+
+        await user.type(screen.getByLabelText(/minimum amount/i), '10')
+        await user.type(screen.getByLabelText(/maximum amount/i), '50')
+        await user.click(screen.getByRole('button', { name: /export csv/i }))
+        await user.click(screen.getByRole('menuitem', { name: /export all transactions/i }))
+
+        const blob = createObjectURL.mock.calls[0][0] as Blob
+        const text = await readBlobText(blob)
+        expect(text).toContain('Large income')
+      })
+    })
+  })
 })
