@@ -1,9 +1,10 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useTransactions } from '../hooks/useTransactions'
 import { TransactionFilters, type SortValue, type TypeFilter } from '../components/transactions/TransactionFilters'
 import { DateRangeFilter } from '../components/transactions/DateRangeFilter'
 import { FilterSummary } from '../components/transactions/FilterSummary'
 import { TransactionList } from '../components/transactions/TransactionList'
+import { Pagination } from '../components/transactions/Pagination'
 import { TransactionForm } from '../components/transactions/TransactionForm'
 import { ExportMenu } from '../components/transactions/ExportMenu'
 import { ConfirmDialog } from '../components/ui/ConfirmDialog'
@@ -14,6 +15,7 @@ import { ListIcon, PlusIcon } from '../components/ui/icons'
 import { getCategoryById } from '../data/categories'
 import { buildCsvFilename, downloadCsv, transactionsToCsv } from '../lib/csv'
 import { getTotals } from '../lib/stats'
+import { DEFAULT_PAGE_SIZE } from '../lib/pagination'
 import {
   getPresetDateRange,
   isDateWithinRange,
@@ -49,6 +51,9 @@ export function Transactions() {
   const [customStart, setCustomStart] = useState('')
   const [customEnd, setCustomEnd] = useState('')
 
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE)
+
   const [formOpen, setFormOpen] = useState(false)
   const [editingTransaction, setEditingTransaction] = useState<Transaction | null>(null)
   const [duplicateSource, setDuplicateSource] = useState<Transaction | null>(null)
@@ -83,6 +88,26 @@ export function Transactions() {
   }, [transactions, search, typeFilter, categoryFilter, sortValue, datePreset, customStart, customEnd])
 
   const filteredTotals = useMemo(() => getTotals(filteredTransactions), [filteredTransactions])
+
+  const totalPages = Math.max(1, Math.ceil(filteredTransactions.length / pageSize))
+
+  // Jumping back to page 1 whenever the matching set changes shape (new
+  // filter, search or sort) avoids landing on a stale, now-irrelevant page.
+  useEffect(() => {
+    setPage(1)
+  }, [search, typeFilter, categoryFilter, sortValue, datePreset, customStart, customEnd])
+
+  // Clamp down if the current page no longer exists, e.g. after deleting the
+  // last transaction on the last page.
+  useEffect(() => {
+    setPage((current) => Math.min(current, totalPages))
+  }, [totalPages])
+
+  const paginatedTransactions = useMemo(() => {
+    const currentPage = Math.min(page, totalPages)
+    const start = (currentPage - 1) * pageSize
+    return filteredTransactions.slice(start, start + pageSize)
+  }, [filteredTransactions, page, pageSize, totalPages])
 
   function openAddForm() {
     setEditingTransaction(null)
@@ -224,12 +249,25 @@ export function Transactions() {
             }
           />
         ) : (
-          <TransactionList
-            transactions={filteredTransactions}
-            onEdit={openEditForm}
-            onDuplicate={openDuplicateForm}
-            onDeleteRequest={setDeleteTarget}
-          />
+          <>
+            <TransactionList
+              transactions={paginatedTransactions}
+              onEdit={openEditForm}
+              onDuplicate={openDuplicateForm}
+              onDeleteRequest={setDeleteTarget}
+            />
+            <Pagination
+              page={page}
+              pageSize={pageSize}
+              totalCount={filteredTransactions.length}
+              onPageChange={setPage}
+              onPageSizeChange={(size) => {
+                setPageSize(size)
+                setPage(1)
+              }}
+              className="mt-4"
+            />
+          </>
         )}
       </Card>
 
