@@ -22,6 +22,8 @@ describe('loadTransactionPreferences', () => {
       datePreset: 'custom',
       customStart: '2026-01-01',
       customEnd: '2026-01-31',
+      amountMin: '10',
+      amountMax: '500',
       pageSize: 10,
     }
 
@@ -55,6 +57,8 @@ describe('loadTransactionPreferences', () => {
         datePreset: 'this-decade',
         customStart: 'not-a-date',
         customEnd: '2026-01-31',
+        amountMin: '-5',
+        amountMax: '500',
         pageSize: 999,
       }),
     )
@@ -67,8 +71,26 @@ describe('loadTransactionPreferences', () => {
       datePreset: DEFAULT_TRANSACTION_PREFERENCES.datePreset,
       customStart: DEFAULT_TRANSACTION_PREFERENCES.customStart,
       customEnd: '2026-01-31',
+      amountMin: DEFAULT_TRANSACTION_PREFERENCES.amountMin,
+      amountMax: '500',
       pageSize: DEFAULT_TRANSACTION_PREFERENCES.pageSize,
     })
+  })
+
+  it('rejects a non-numeric or negative stored amount bound', () => {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ amountMin: 'abc', amountMax: '-10' }))
+
+    const loaded = loadTransactionPreferences()
+    expect(loaded.amountMin).toBe(DEFAULT_TRANSACTION_PREFERENCES.amountMin)
+    expect(loaded.amountMax).toBe(DEFAULT_TRANSACTION_PREFERENCES.amountMax)
+  })
+
+  it('accepts valid stored amount bounds, including a blank bound', () => {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ amountMin: '25', amountMax: '' }))
+
+    const loaded = loadTransactionPreferences()
+    expect(loaded.amountMin).toBe('25')
+    expect(loaded.amountMax).toBe('')
   })
 
   it('rejects a category filter that no longer maps to a real category', () => {

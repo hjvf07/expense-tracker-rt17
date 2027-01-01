@@ -117,6 +117,19 @@ describe('Transaction list pagination', () => {
     expect(screen.getByText('Txn 30')).toBeInTheDocument()
   })
 
+  it('resets to the first page when the amount range changes', async () => {
+    const user = userEvent.setup()
+    renderWithProviders(<Transactions />, { initialTransactions: buildManyTransactions(30) })
+
+    await user.click(screen.getByRole('button', { name: /next page/i }))
+    expect(screen.getByText('Txn 05')).toBeInTheDocument()
+
+    await user.type(screen.getByLabelText(/minimum amount/i), '10')
+
+    expect(screen.getByText('1–25')).toBeInTheDocument()
+    expect(screen.getByText('Txn 30')).toBeInTheDocument()
+  })
+
   it('shows the empty state and hides pagination when no transactions match', async () => {
     const user = userEvent.setup()
     renderWithProviders(<Transactions />, { initialTransactions: buildManyTransactions(30) })

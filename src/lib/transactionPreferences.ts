@@ -14,6 +14,8 @@ export interface TransactionPreferences {
   datePreset: DateRangePreset
   customStart: string
   customEnd: string
+  amountMin: string
+  amountMax: string
   pageSize: number
 }
 
@@ -25,6 +27,8 @@ export const DEFAULT_TRANSACTION_PREFERENCES: TransactionPreferences = {
   datePreset: 'all',
   customStart: '',
   customEnd: '',
+  amountMin: '',
+  amountMax: '',
   pageSize: DEFAULT_PAGE_SIZE,
 }
 
@@ -40,6 +44,13 @@ function isValidCustomDate(value: unknown): value is string {
 
 function isValidCategoryFilter(value: unknown): value is string {
   return value === 'all' || (typeof value === 'string' && Boolean(getCategoryById(value)))
+}
+
+function isValidStoredAmountBound(value: unknown): value is string {
+  if (typeof value !== 'string') return false
+  if (value.trim() === '') return true
+  const parsed = Number(value)
+  return Number.isFinite(parsed) && parsed >= 0
 }
 
 /**
@@ -68,6 +79,8 @@ export function loadTransactionPreferences(): TransactionPreferences {
   }
   if (isValidCustomDate(stored.customStart)) preferences.customStart = stored.customStart
   if (isValidCustomDate(stored.customEnd)) preferences.customEnd = stored.customEnd
+  if (isValidStoredAmountBound(stored.amountMin)) preferences.amountMin = stored.amountMin
+  if (isValidStoredAmountBound(stored.amountMax)) preferences.amountMax = stored.amountMax
   if (typeof stored.pageSize === 'number' && (PAGE_SIZE_OPTIONS as readonly number[]).includes(stored.pageSize)) {
     preferences.pageSize = stored.pageSize
   }

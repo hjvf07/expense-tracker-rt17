@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useTransactions } from '../hooks/useTransactions'
 import { TransactionFilters, type SortValue, type TypeFilter } from '../components/transactions/TransactionFilters'
 import { DateRangeFilter } from '../components/transactions/DateRangeFilter'
+import { AmountRangeFilter } from '../components/transactions/AmountRangeFilter'
 import { FilterSummary } from '../components/transactions/FilterSummary'
 import { TransactionList } from '../components/transactions/TransactionList'
 import { Pagination } from '../components/transactions/Pagination'
@@ -22,6 +23,7 @@ import {
   type DateRange,
   type DateRangePreset,
 } from '../lib/date'
+import { isAmountWithinRange, isValidAmountRange, resolveAmountRange } from '../lib/amountRange'
 import {
   DEFAULT_TRANSACTION_PREFERENCES,
   loadTransactionPreferences,
@@ -57,6 +59,9 @@ export function Transactions() {
   const [customStart, setCustomStart] = useState(initialPreferences.customStart)
   const [customEnd, setCustomEnd] = useState(initialPreferences.customEnd)
 
+  const [amountMin, setAmountMin] = useState(initialPreferences.amountMin)
+  const [amountMax, setAmountMax] = useState(initialPreferences.amountMax)
+
   // Pagination always starts on page 1 on open; only the page size itself is persisted.
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(initialPreferences.pageSize)
@@ -68,16 +73,19 @@ export function Transactions() {
 
   const dateRangeInvalid =
     datePreset === 'custom' && !isValidDateRange({ start: customStart || null, end: customEnd || null })
+  const amountRangeInvalid = !isValidAmountRange(amountMin, amountMax)
 
   const filteredTransactions = useMemo(() => {
     const [sortField, sortDirection] = sortValue.split('-') as [SortField, SortDirection]
     const query = search.trim().toLowerCase()
     const effectiveDateRange = resolveEffectiveDateRange(datePreset, customStart, customEnd)
+    const effectiveAmountRange = resolveAmountRange(amountMin, amountMax)
 
     const filtered = transactions.filter((transaction) => {
       if (typeFilter !== 'all' && transaction.type !== typeFilter) return false
       if (categoryFilter !== 'all' && transaction.categoryId !== categoryFilter) return false
       if (!isDateWithinRange(transaction.date, effectiveDateRange)) return false
+      if (!isAmountWithinRange(transaction.amount, effectiveAmountRange)) return false
       if (query) {
         const category = getCategoryById(transaction.categoryId)
         const haystack = `${transaction.description} ${category?.name ?? ''}`.toLowerCase()
@@ -92,7 +100,7 @@ export function Transactions() {
       if (sortField === 'description') return a.description.localeCompare(b.description) * direction
       return a.date.localeCompare(b.date) * direction
     })
-  }, [transactions, search, typeFilter, categoryFilter, sortValue, datePreset, customStart, customEnd])
+  }, [transactions, search, typeFilter, categoryFilter, sortValue, datePreset, customStart, customEnd, amountMin, amountMax])
 
   const filteredTotals = useMemo(() => getTotals(filteredTransactions), [filteredTransactions])
 
@@ -102,7 +110,7 @@ export function Transactions() {
   // filter, search or sort) avoids landing on a stale, now-irrelevant page.
   useEffect(() => {
     setPage(1)
-  }, [search, typeFilter, categoryFilter, sortValue, datePreset, customStart, customEnd])
+  }, [search, typeFilter, categoryFilter, sortValue, datePreset, customStart, customEnd, amountMin, amountMax])
 
   useEffect(() => {
     saveTransactionPreferences({
@@ -113,9 +121,22 @@ export function Transactions() {
       datePreset,
       customStart,
       customEnd,
+      amountMin,
+      amountMax,
       pageSize,
     })
-  }, [search, typeFilter, categoryFilter, sortValue, datePreset, customStart, customEnd, pageSize])
+  }, [
+    search,
+    typeFilter,
+    categoryFilter,
+    sortValue,
+    datePreset,
+    customStart,
+    customEnd,
+    amountMin,
+    amountMax,
+    pageSize,
+  ])
 
   // Clamp down if the current page no longer exists, e.g. after deleting the
   // last transaction on the last page.
@@ -183,6 +204,8 @@ export function Transactions() {
     setDatePreset('all')
     setCustomStart('')
     setCustomEnd('')
+    setAmountMin('')
+    setAmountMax('')
   }
 
   const hasAnyTransactions = transactions.length > 0
@@ -193,7 +216,9 @@ export function Transactions() {
     sortValue === DEFAULT_SORT &&
     datePreset === 'all' &&
     customStart === '' &&
-    customEnd === ''
+    customEnd === '' &&
+    amountMin === '' &&
+    amountMax === ''
 
   return (
     <div className="flex flex-col gap-5">
@@ -217,6 +242,13 @@ export function Transactions() {
             customEnd={customEnd}
             onCustomEndChange={setCustomEnd}
             invalid={dateRangeInvalid}
+          />
+          <AmountRangeFilter
+            min={amountMin}
+            onMinChange={setAmountMin}
+            max={amountMax}
+            onMaxChange={setAmountMax}
+            invalid={amountRangeInvalid}
           />
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-3">
