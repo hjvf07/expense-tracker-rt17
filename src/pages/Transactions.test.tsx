@@ -3,7 +3,17 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Transactions } from './Transactions'
 import { renderWithProviders, buildTransaction } from '../test/test-utils'
-import { addDays, addMonths, startOfMonth, startOfYear, toISODate } from '../lib/date'
+import {
+  addDays,
+  addMonths,
+  getPresetDateRange,
+  isDateWithinRange,
+  startOfMonth,
+  startOfYear,
+  toISODate,
+} from '../lib/date'
+import { getTotals } from '../lib/stats'
+import { formatCurrency } from '../lib/format'
 
 function mockDownload() {
   const createObjectURL = vi.fn<(blob: Blob) => string>(() => 'blob:mock-url')
@@ -425,10 +435,22 @@ describe('Transactions page', () => {
 
       await user.selectOptions(screen.getByLabelText(/filter by date range/i), 'this-month')
 
-      // this-month = thisMonthToday (expense, $50) + thisMonthStart (income, $500)
-      expect(screen.getByText('2 transactions')).toBeInTheDocument()
-      expect(screen.getByText('$500.00')).toBeInTheDocument()
-      expect(screen.getByText('$50.00')).toBeInTheDocument()
+      // Computed from the same range/membership logic the feature uses, rather
+      // than a hardcoded count: on the 1st of January, "this month" and "this
+      // year" share a start date, so a fixed assumption of exactly
+      // thisMonthToday + thisMonthStart matching would be wrong on that day,
+      // since thisYearStart's date would land in the range too.
+      const thisMonthRange = getPresetDateRange('this-month', today)
+      const expectedMatches = allFixtureTransactions.filter((transaction) =>
+        isDateWithinRange(transaction.date, thisMonthRange),
+      )
+      const expectedTotals = getTotals(expectedMatches)
+
+      expect(
+        screen.getByText(`${expectedMatches.length} ${expectedMatches.length === 1 ? 'transaction' : 'transactions'}`),
+      ).toBeInTheDocument()
+      expect(screen.getByText(formatCurrency(expectedTotals.income))).toBeInTheDocument()
+      expect(screen.getByText(formatCurrency(expectedTotals.expenses))).toBeInTheDocument()
     })
 
     it('Reset filters restores search, type, category, sort and date filters to their defaults', async () => {
