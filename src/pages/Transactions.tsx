@@ -15,7 +15,6 @@ import { ListIcon, PlusIcon } from '../components/ui/icons'
 import { getCategoryById } from '../data/categories'
 import { buildCsvFilename, downloadCsv, transactionsToCsv } from '../lib/csv'
 import { getTotals } from '../lib/stats'
-import { DEFAULT_PAGE_SIZE } from '../lib/pagination'
 import {
   getPresetDateRange,
   isDateWithinRange,
@@ -23,9 +22,14 @@ import {
   type DateRange,
   type DateRangePreset,
 } from '../lib/date'
+import {
+  DEFAULT_TRANSACTION_PREFERENCES,
+  loadTransactionPreferences,
+  saveTransactionPreferences,
+} from '../lib/transactionPreferences'
 import type { SortDirection, SortField, Transaction, TransactionInput } from '../types'
 
-const DEFAULT_SORT: SortValue = 'date-desc'
+const DEFAULT_SORT: SortValue = DEFAULT_TRANSACTION_PREFERENCES.sortValue
 
 /**
  * Resolves the active preset (or custom inputs) to the date range the
@@ -42,17 +46,20 @@ function resolveEffectiveDateRange(preset: DateRangePreset, customStart: string,
 export function Transactions() {
   const { transactions, addTransaction, updateTransaction, deleteTransaction } = useTransactions()
 
-  const [search, setSearch] = useState('')
-  const [typeFilter, setTypeFilter] = useState<TypeFilter>('all')
-  const [categoryFilter, setCategoryFilter] = useState('all')
-  const [sortValue, setSortValue] = useState<SortValue>(DEFAULT_SORT)
+  const [initialPreferences] = useState(loadTransactionPreferences)
 
-  const [datePreset, setDatePreset] = useState<DateRangePreset>('all')
-  const [customStart, setCustomStart] = useState('')
-  const [customEnd, setCustomEnd] = useState('')
+  const [search, setSearch] = useState(initialPreferences.search)
+  const [typeFilter, setTypeFilter] = useState<TypeFilter>(initialPreferences.typeFilter)
+  const [categoryFilter, setCategoryFilter] = useState(initialPreferences.categoryFilter)
+  const [sortValue, setSortValue] = useState<SortValue>(initialPreferences.sortValue)
 
+  const [datePreset, setDatePreset] = useState<DateRangePreset>(initialPreferences.datePreset)
+  const [customStart, setCustomStart] = useState(initialPreferences.customStart)
+  const [customEnd, setCustomEnd] = useState(initialPreferences.customEnd)
+
+  // Pagination always starts on page 1 on open; only the page size itself is persisted.
   const [page, setPage] = useState(1)
-  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE)
+  const [pageSize, setPageSize] = useState(initialPreferences.pageSize)
 
   const [formOpen, setFormOpen] = useState(false)
   const [editingTransaction, setEditingTransaction] = useState<Transaction | null>(null)
@@ -96,6 +103,19 @@ export function Transactions() {
   useEffect(() => {
     setPage(1)
   }, [search, typeFilter, categoryFilter, sortValue, datePreset, customStart, customEnd])
+
+  useEffect(() => {
+    saveTransactionPreferences({
+      search,
+      typeFilter,
+      categoryFilter,
+      sortValue,
+      datePreset,
+      customStart,
+      customEnd,
+      pageSize,
+    })
+  }, [search, typeFilter, categoryFilter, sortValue, datePreset, customStart, customEnd, pageSize])
 
   // Clamp down if the current page no longer exists, e.g. after deleting the
   // last transaction on the last page.
