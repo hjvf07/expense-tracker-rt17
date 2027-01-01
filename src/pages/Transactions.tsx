@@ -1,3 +1,5 @@
+import { groupTransactions, groupLabel, type GroupBy } from '../lib/transactionGrouping'
+import { formatCurrency } from '../lib/format'
 import { useEffect, useMemo, useState } from 'react'
 import { useTransactions } from '../hooks/useTransactions'
 import { TransactionFilters, type SortValue, type TypeFilter } from '../components/transactions/TransactionFilters'
@@ -50,6 +52,7 @@ export function Transactions() {
 
   const [initialPreferences] = useState(loadTransactionPreferences)
 
+  const [groupBy, setGroupBy] = useState<GroupBy>(initialPreferences.groupBy)
   const [search, setSearch] = useState(initialPreferences.search)
   const [typeFilter, setTypeFilter] = useState<TypeFilter>(initialPreferences.typeFilter)
   const [categoryFilter, setCategoryFilter] = useState(initialPreferences.categoryFilter)
@@ -110,7 +113,7 @@ export function Transactions() {
   // filter, search or sort) avoids landing on a stale, now-irrelevant page.
   useEffect(() => {
     setPage(1)
-  }, [search, typeFilter, categoryFilter, sortValue, datePreset, customStart, customEnd, amountMin, amountMax])
+  }, [search, typeFilter, categoryFilter, sortValue, datePreset, customStart, customEnd, amountMin, amountMax, groupBy])
 
   useEffect(() => {
     saveTransactionPreferences({
@@ -123,6 +126,7 @@ export function Transactions() {
       customEnd,
       amountMin,
       amountMax,
+      groupBy,
       pageSize,
     })
   }, [
@@ -136,6 +140,7 @@ export function Transactions() {
     amountMin,
     amountMax,
     pageSize,
+    groupBy,
   ])
 
   // Clamp down if the current page no longer exists, e.g. after deleting the
@@ -234,6 +239,14 @@ export function Transactions() {
             sortValue={sortValue}
             onSortChange={setSortValue}
           />
+          <label className="flex items-center gap-2 text-sm text-slate-500 dark:text-slate-400">
+            Group by
+            <select aria-label="Group by" className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300" value={groupBy} onChange={(event) => setGroupBy(event.target.value as GroupBy)}>
+              <option value="none">None</option>
+              <option value="day">Day</option>
+              <option value="month">Month</option>
+            </select>
+          </label>
           <DateRangeFilter
             preset={datePreset}
             onPresetChange={setDatePreset}
@@ -302,12 +315,30 @@ export function Transactions() {
           />
         ) : (
           <>
+            {groupBy === 'none' ? (
             <TransactionList
               transactions={paginatedTransactions}
               onEdit={openEditForm}
               onDuplicate={openDuplicateForm}
               onDeleteRequest={setDeleteTarget}
             />
+            ) : (
+              <div className="flex flex-col gap-5">
+                {groupTransactions(paginatedTransactions, groupBy).map((group, index) => {
+                  const totals = getTotals(group.transactions)
+                  return (
+                    <section key={index} aria-label={groupLabel(group.key, groupBy)}>
+                      <h2 className="mb-2 text-base font-semibold text-slate-800 dark:text-slate-100">{groupLabel(group.key, groupBy)}</h2>
+                      <div className="mb-3 flex flex-wrap gap-x-3 gap-y-1 text-sm text-slate-500 dark:text-slate-400">
+                        <FilterSummary count={group.transactions.length} income={totals.income} expenses={totals.expenses} />
+                        <span>Net balance {formatCurrency(totals.balance)}</span>
+                      </div>
+                      <TransactionList transactions={group.transactions} onEdit={openEditForm} onDuplicate={openDuplicateForm} onDeleteRequest={setDeleteTarget} />
+                    </section>
+                  )
+                })}
+              </div>
+            )}
             <Pagination
               page={page}
               pageSize={pageSize}

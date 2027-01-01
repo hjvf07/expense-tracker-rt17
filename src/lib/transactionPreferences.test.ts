@@ -15,6 +15,7 @@ describe('loadTransactionPreferences', () => {
 
   it('round-trips a full set of saved preferences', () => {
     const saved: TransactionPreferences = {
+      groupBy: 'month',
       search: 'coffee',
       typeFilter: 'expense',
       categoryFilter: 'food',
@@ -64,6 +65,7 @@ describe('loadTransactionPreferences', () => {
     )
 
     expect(loadTransactionPreferences()).toEqual({
+      groupBy: 'none',
       search: 'rent',
       typeFilter: DEFAULT_TRANSACTION_PREFERENCES.typeFilter,
       categoryFilter: DEFAULT_TRANSACTION_PREFERENCES.categoryFilter,

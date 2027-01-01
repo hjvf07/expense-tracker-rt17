@@ -1,3 +1,4 @@
+import type { GroupBy } from './transactionGrouping'
 import { readFromStorage, writeToStorage } from './storage'
 import { PAGE_SIZE_OPTIONS, DEFAULT_PAGE_SIZE } from './pagination'
 import { DATE_RANGE_PRESET_OPTIONS, parseISODate, type DateRangePreset } from './date'
@@ -16,11 +17,13 @@ export interface TransactionPreferences {
   customEnd: string
   amountMin: string
   amountMax: string
+  groupBy: GroupBy
   pageSize: number
 }
 
 export const DEFAULT_TRANSACTION_PREFERENCES: TransactionPreferences = {
-  search: '',
+  groupBy: 'none',
+  search: '' ,
   typeFilter: 'all',
   categoryFilter: 'all',
   sortValue: 'date-desc',
@@ -85,6 +88,7 @@ export function loadTransactionPreferences(): TransactionPreferences {
     preferences.pageSize = stored.pageSize
   }
 
+  if (['none', 'day', 'month'].includes(stored.groupBy as string)) preferences.groupBy = stored.groupBy as GroupBy
   return preferences
 }
 
